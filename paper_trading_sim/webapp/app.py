@@ -147,6 +147,8 @@ def init_state():
         "buy_xy": [],
         "sell_xy": [],
         "shock_xy": [],
+        "price_ylim": (min(prices.values()) * 0.7, max(prices.values()) * 1.3),
+        "pnl_ylim": (8000.0, 12000.0),
     }
 
 
@@ -224,8 +226,21 @@ def step_once(sim):
         elif vol <= -MARKER_VOLUME_THRESHOLD:
             sim["sell_xy"].append((step, new_price))
 
+    new_networth = {}
     for aid in agent_ids:
-        sim["networth_history"][aid].append(net_worth(sim, aid))
+        nw = net_worth(sim, aid)
+        sim["networth_history"][aid].append(nw)
+        new_networth[aid] = nw
+
+    pmin, pmax = sim["price_ylim"]
+    pmin = min(pmin, min(prices.values()) * 0.95)
+    pmax = max(pmax, max(prices.values()) * 1.05)
+    sim["price_ylim"] = (pmin, pmax)
+
+    nmin, nmax = sim["pnl_ylim"]
+    nmin = min(nmin, min(new_networth.values()) * 0.95)
+    nmax = max(nmax, max(new_networth.values()) * 1.05)
+    sim["pnl_ylim"] = (nmin, nmax)
 
     sim["step"] = step
 
@@ -251,6 +266,8 @@ def draw(sim):
     ax_price.set_title(f"Live Market — Step {sim['step']}")
     ax_price.set_xlabel("Simulation Step")
     ax_price.set_ylabel("Price ($)")
+    ax_price.set_xlim(0, NUM_STEPS)
+    ax_price.set_ylim(*sim["price_ylim"])
     ax_price.legend(loc="upper left", bbox_to_anchor=(1.02, 1), borderaxespad=0, fontsize=8)
     ax_price.grid(True, alpha=0.3)
 
@@ -259,6 +276,8 @@ def draw(sim):
     ax_pnl.set_title("Agent Net Worth")
     ax_pnl.set_xlabel("Simulation Step")
     ax_pnl.set_ylabel("Net Worth ($)")
+    ax_pnl.set_xlim(0, NUM_STEPS)
+    ax_pnl.set_ylim(*sim["pnl_ylim"])
     ax_pnl.legend(loc="upper left", bbox_to_anchor=(1.02, 1), borderaxespad=0, fontsize=8)
     ax_pnl.grid(True, alpha=0.3)
 
@@ -286,7 +305,7 @@ with col2:
         st.session_state.sim = init_state()
         st.session_state.running = True
 with col3:
-    st.session_state.speed = st.slider("Speed", 0.25, 4.0, st.session_state.speed)
+    st.session_state.speed = st.slider("Speed", 0.25, 10.0, st.session_state.speed)
 
 chart_spot = st.empty()
 sim = st.session_state.sim
